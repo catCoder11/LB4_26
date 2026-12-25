@@ -1,0 +1,99 @@
+name: 'C++ CI'
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Configure Linux Release
+        run: cmake --preset linux-release
+      - name: Build Linux Release
+        run: cmake --build --preset linux-release
+      - name: Test Linux
+        run: ctest --test-dir build/linux-release --output-on-failure --no-tests=error
+      - name: Run Linux Release
+        run: ./build/linux-release/main
+
+      - name: Package Linux Release
+        working-directory: build/linux-release
+        run: |
+          version="0.0.$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            version="${BASH_REMATCH[1]}"
+          fi
+          cpack -C Release -G DEB -D CPACK_DEBIAN_PACKAGE_NAME=lb4-26 \
+            -D CPACK_DEBIAN_PACKAGE_VERSION="$version" \
+            -D CPACK_PACKAGE_FILE_NAME=LB4_26-linux-amd64
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-release
+          path: build/linux-release/LB4_26-linux-amd64.deb
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure Windows Release
+        run: cmake --preset windows-release -DCMAKE_CXX_COMPILER=cl -DCMAKE_CXX_FLAGS=/utf-8
+      - name: Build Windows Release
+        run: cmake --build --preset windows-release
+      - name: Test Windows
+        run: ctest --test-dir build/windows-release --output-on-failure --no-tests=error
+      - name: Run Windows Release
+        shell: cmd
+        run: build\windows-release\main.exe
+
+      - name: Package Windows Release
+        working-directory: build/windows-release
+        run: cpack -C Release -G ZIP -D CPACK_PACKAGE_FILE_NAME=LB4_26-windows-x64
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release
+          path: build/windows-release/LB4_26-windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    needs: [linux, windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download both packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '*-release'
+          path: packages
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            packages/LB4_26-linux-amd64.deb \
+            packages/LB4_26-windows-x64.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "LB4_26 $GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,70 @@
+{
+ "version": 3,
+ "configurePresets": [{
+ "name": "default",
+ "generator": "Ninja",
+ "binaryDir": "${sourceDir}/build/${presetName}",
+ "cacheVariables": {
+ "CMAKE_BUILD_TYPE": "Debug"
+ }},{
+ "name": "asan",
+ "displayName": "GCC/Clang ASan",
+ "description": "Включение AddressSanitizer и LeakSanitizer",
+ "inherits": "default",
+ "cacheVariables": {
+ "CMAKE_CXX_FLAGS": "-fsanitize=address -fno-omit-frame-pointer"
+ }},
+ {
+ "name": "ubsan",
+ "displayName": "GCC/Clang UBSan",
+ "description": "Включение UndefinedBehaviorSanitizer",
+ "inherits": "default",
+ "cacheVariables": {
+ "CMAKE_CXX_FLAGS": "-fsanitize=undefined"
+ }
+ },
+ {
+      "name": "linux-release",
+      "displayName": "Linux Release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+ {
+      "name": "windows-release",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      }
+    }
+ ],
+ "buildPresets": [
+    {
+        "name": "default",
+        "configurePreset": "default"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
+    },
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release"
+    },
+    {
+    "name": "asan",
+    "configurePreset": "asan"
+    },
+    {
+    "name": "ubsan",
+    "configurePreset": "ubsan"
+    }
+ ]
+}
